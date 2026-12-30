@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
-<title>Mnema — Portrait Study</title>
+<title>2027 — Oddyouth</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c1d38'/%3E%3Cpath d='M32 10 L37 27 L54 32 L37 37 L32 54 L27 37 L10 32 L27 27 Z' fill='%23a6d2ff'/%3E%3C/svg%3E" />
 <style>
   :root {
@@ -642,7 +642,7 @@
 
   <header class="topbar">
     <button class="brand" id="btnHome" type="button">
-      <span class="brand-dot"></span>Mnema
+      <span class="brand-dot"></span>2027
     </button>
     <nav class="nav" aria-label="Primary">
       <button class="nav-btn active" data-go="0" type="button">PROFILE</button>
@@ -1128,12 +1128,7 @@
       var isMatch = Number(layers[i].getAttribute("data-s")) === scene;
       layers[i].classList.toggle("is-active", isMatch);
     }
-    var navBtns = document.querySelectorAll(".nav-btn");
-    for (var j = 0; j < navBtns.length; j++) {
-      var go = navBtns[j].getAttribute("data-go");
-      var on = (go === "0" && (scene === 0 || scene === 1)) || (go === String(scene));
-      navBtns[j].classList.toggle("active", on);
-    }
+    // Decoupled: top menu buttons no longer switch hero scenes (0..3)
 
     if (scene === 0) {
       targetSide = 0;
@@ -1168,19 +1163,20 @@
     }
   }
 
-  // Nav bindings
+  // Nav bindings (decoupled from hero 4-cut scene switching)
   var navBtnsAll = document.querySelectorAll(".nav-btn");
   for (var nb = 0; nb < navBtnsAll.length; nb++) {
     navBtnsAll[nb].addEventListener("click", function () {
       var go = this.getAttribute("data-go");
-      if (go === "keep") {
-        autoPlay = false; btnPlay.classList.remove("playing"); btnPlay.textContent = "PLAY";
-        setScene(0, true);
-        setTimeout(function () { nameInput.focus(); }, 250);
-      } else {
-        autoPlay = false; btnPlay.classList.remove("playing"); btnPlay.textContent = "PLAY";
-        setScene(Number(go), true);
+      for (var k = 0; k < navBtnsAll.length; k++) {
+        navBtnsAll[k].classList.remove("active");
       }
+      this.classList.add("active");
+      if (go === "keep") {
+        setTimeout(function () { nameInput.focus(); }, 100);
+      }
+      // PROFILE / PHOTO / SUMMER are intentionally detached from scene transitions
+      // until the submenu layout is chosen and connected.
     });
   }
   btnHome.addEventListener("click", function () {
@@ -1291,6 +1287,7 @@
     }
   }
 
+  var lastSwipe = 0;
   canvas.addEventListener("pointerdown", function (e) {
     ptrDown = true;
     dragStartX = e.clientX;
@@ -1303,7 +1300,22 @@
   canvas.addEventListener("pointermove", function (e) {
     onPtrMove(e.clientX, e.clientY);
   });
-  window.addEventListener("pointerup", function () {
+  window.addEventListener("pointerup", function (e) {
+    if (ptrDown) {
+      var sdx = e.clientX - dragStartX;
+      var sdy = e.clientY - dragStartY;
+      var now = performance.now();
+      var absX = Math.abs(sdx), absY = Math.abs(sdy);
+      if (now - lastSwipe > 550 && (absX > 90 || absY > 90)) {
+        lastSwipe = now;
+        autoPlay = false; btnPlay.classList.remove("playing"); btnPlay.textContent = "PLAY";
+        if (absX >= absY) {
+          setScene(scene + (sdx < 0 ? 1 : -1), true);
+        } else {
+          setScene(scene + (sdy < 0 ? 1 : -1), true);
+        }
+      }
+    }
     ptrDown = false;
   });
   canvas.addEventListener("pointerleave", function () {
