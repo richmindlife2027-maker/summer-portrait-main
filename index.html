@@ -695,7 +695,7 @@
           <span class="k-line d2"><span>with a</span></span>
           <span class="k-line d3"><span>face.</span></span>
         </h2>
-        <div class="story-sub">Drag horizontally to turn<br/>2.5D halftone study</div>
+        <div class="story-sub">Drifts into side profile<br/>drag to tilt &amp; scatter</div>
       </div>
     </section>
 
@@ -706,7 +706,7 @@
           <span class="k-line d1"><span>Then we</span></span>
           <span class="k-line d2"><span>build.</span></span>
         </h2>
-        <div class="story-sub">Every detail takes<br/>its own coordinate</div>
+        <div class="story-sub">Every jewel takes<br/>its own coordinate</div>
       </div>
     </section>
 
@@ -717,7 +717,7 @@
           <span class="k-line d1"><span>Then we</span></span>
           <span class="k-line d2"><span>forget.</span></span>
         </h2>
-        <div class="story-sub">Without a cue,<br/>structure turns to dust</div>
+        <div class="story-sub">Without a cue,<br/>even diamonds turn to dust</div>
       </div>
     </section>
   </div>
@@ -774,6 +774,7 @@
 </div>
 
 <script src="portrait-data.js"></script>
+<script src="side-data.js"></script>
 <script>
 (function () {
   "use strict";
@@ -801,8 +802,9 @@
   var nameInput = document.getElementById("nameInput");
   var faceCountEl = document.getElementById("faceCount");
 
-  // Guard if portrait-data failed
+  // Guard if data failed
   var rawPts = Array.isArray(window.PORTRAIT_PTS) ? window.PORTRAIT_PTS : [];
+  var rawSide = Array.isArray(window.SIDE_PTS) ? window.SIDE_PTS : [];
   var N = rawPts.length;
 
   // Build forgetting curve dot-matrix (22 cols x 8 rows)
@@ -852,90 +854,148 @@
     }
   }
 
-  // Generate 3D architectural circular arched tower target coordinates (for BUILD & FORGET!)
-  function buildTowerTargets(count) {
+  // Generate 3D Jeweled Diamond Crown / Royal Tiara target coordinates!
+  function buildCrownTargets(count) {
     var tx = new Float32Array(count);
     var ty = new Float32Array(count);
     var tz = new Float32Array(count);
-    var tl = new Float32Array(count); // brightness/shading
-    var tiers = [
-      { y0: 0.44, y1: 0.25, rad: 0.34, arches: 18 },
-      { y0: 0.25, y1: 0.08, rad: 0.285, arches: 15 },
-      { y0: 0.08, y1: -0.08, rad: 0.23, arches: 12 },
-      { y0: -0.08, y1: -0.22, rad: 0.175, arches: 10 },
-      { y0: -0.22, y1: -0.34, rad: 0.12, arches: 8 }
-    ];
-    var domeStart = Math.floor(count * 0.89);
-    var baseStart = Math.floor(count * 0.94);
+    var tl = new Float32Array(count);
+    var tg = new Uint8Array(count); // 0=platinum/metal, 1=white diamond, 2=ice-blue sapphire gem
+    var gemSpots = []; // 3D anchor positions for live 4-point star sparkles!
+
+    var BASE_R = 0.34;
+    var BASE_Y = 0.16;
+    var SPIRES = 8;
+
+    // Precompute spire peak heights (royal tiara silhouette: tallest in front at angle = -pi/2 or 0)
+    // Make crown circularly symmetric with alternating major/minor spires so it looks regal from ALL 360°!
+    for (var s = 0; s < SPIRES; s++) {
+      var sa = (s / SPIRES) * Math.PI * 2;
+      var isMajor = (s % 2 === 0);
+      var spH = isMajor ? 0.34 : 0.24;
+      var spR = BASE_R * (isMajor ? 1.07 : 1.04);
+      gemSpots.push({ x: Math.cos(sa) * spR, y: BASE_Y - spH - 0.045, z: Math.sin(sa) * spR, big: isMajor, phase: s * 0.87 });
+      gemSpots.push({ x: Math.cos(sa) * (BASE_R * 1.045), y: BASE_Y - spH * 0.45, z: Math.sin(sa) * (BASE_R * 1.045), big: false, phase: s * 1.3 + 2.1 });
+      var midA = sa + Math.PI / SPIRES;
+      gemSpots.push({ x: Math.cos(midA) * (BASE_R * 1.03), y: BASE_Y - 0.015, z: Math.sin(midA) * (BASE_R * 1.03), big: true, phase: s * 1.9 + 0.5 });
+    }
+
+    var bandEnd = Math.floor(count * 0.34);
+    var archEnd = Math.floor(count * 0.66);
+    var filigEnd = Math.floor(count * 0.80);
+    var gemEnd = Math.floor(count * 0.96);
 
     for (var i = 0; i < count; i++) {
-      // Deterministic pseudo-random
-      var h1 = Math.sin(i * 12.9898 + 1.23) * 43758.5453;
-      var u1 = h1 - Math.floor(h1);
-      var h2 = Math.sin(i * 78.233 + 4.56) * 43758.5453;
-      var u2 = h2 - Math.floor(h2);
-      var h3 = Math.sin(i * 39.425 + 9.11) * 43758.5453;
-      var u3 = h3 - Math.floor(h3);
+      var h1 = Math.sin(i * 12.9898 + 1.23) * 43758.5453; var u1 = h1 - Math.floor(h1);
+      var h2 = Math.sin(i * 78.233 + 4.56) * 43758.5453; var u2 = h2 - Math.floor(h2);
+      var h3 = Math.sin(i * 39.425 + 9.11) * 43758.5453; var u3 = h3 - Math.floor(h3);
 
-      var x = 0, y = 0, z = 0, lum = 0.7;
+      var x = 0, y = 0, z = 0, lum = 0.82, gem = 0;
 
-      if (i < domeStart) {
-        // Choose tier weighted by circumference
-        var tIdx = 0;
-        if (u3 < 0.29) tIdx = 0;
-        else if (u3 < 0.53) tIdx = 1;
-        else if (u3 < 0.73) tIdx = 2;
-        else if (u3 < 0.88) tIdx = 3;
-        else tIdx = 4;
-
-        var tr = tiers[tIdx];
-        var angle = u1 * Math.PI * 2;
-        var v = u2; // 0 bottom -> 1 top of tier
-        // Carve arch windows cleanly
-        var seg = (angle / (Math.PI * 2)) * tr.arches;
-        var local = seg - Math.floor(seg); // 0..1 inside arch bay
-        var dxArch = (local - 0.5) * 2; // -1..1
-        var isOpening = (Math.abs(dxArch) < 0.44) && (v < 0.64) &&
-                        ((v < 0.42) || (dxArch * dxArch + Math.pow((v - 0.42) / 0.24, 2) < 0.20));
-        if (isOpening) {
-          // Push to inner shadow wall so arches read deeply in 3D!
-          var inRad = tr.rad * 0.78;
-          x = Math.cos(angle) * inRad;
-          z = Math.sin(angle) * inRad;
-          lum = 0.22;
+      if (i < bandEnd) {
+        // Double-rail sculpted platinum band studded with pavé micro-diamonds
+        var ang = u1 * Math.PI * 2;
+        var bandH = 0.088;
+        var v = u2; // 0 bottom -> 1 top
+        var isRail = (v < 0.16) || (v > 0.84);
+        var rad = BASE_R * (isRail ? 1.045 : 1.015);
+        // Subtle front wave crest
+        var crest = (Math.cos(ang * SPIRES) * 0.5 + 0.5) * 0.012;
+        x = Math.cos(ang) * rad;
+        z = Math.sin(ang) * rad;
+        y = BASE_Y + (0.5 - v) * bandH - crest;
+        if (isRail) {
+          lum = 0.88 + 0.12 * u3;
+          gem = (u3 > 0.55) ? 1 : 0;
         } else {
-          var radJ = tr.rad * (v > 0.86 ? 1.045 : (v < 0.08 ? 1.03 : 1.0));
-          x = Math.cos(angle) * radJ;
-          z = Math.sin(angle) * radJ;
-          lum = v > 0.84 ? 0.96 : (0.58 + 0.32 * Math.max(0, Math.cos(angle - 0.9)));
+          // Center row of pavé diamonds & tiny sapphire dividers
+          var cell = (ang / (Math.PI * 2)) * 32;
+          var frac = cell - Math.floor(cell);
+          var dy = (v - 0.5) * 2.2;
+          var distGem = Math.hypot((frac - 0.5) * 2.0, dy);
+          if (distGem < 0.58) {
+            gem = ((Math.floor(cell) % 2) === 0) ? 1 : 2;
+            lum = 0.94 + 0.06 * u3;
+            x *= 1.022; z *= 1.022;
+          } else {
+            lum = 0.54 + 0.25 * u3;
+          }
         }
-        y = tr.y0 + (tr.y1 - tr.y0) * v;
-      } else if (i < baseStart) {
-        // Crown cupola dome
+      } else if (i < archEnd) {
+        // 8 graceful Gothic/fleur-de-lis royal arched spires
+        var spIdx = i % SPIRES;
+        var sa0 = (spIdx / SPIRES) * Math.PI * 2;
+        var isMaj = (spIdx % 2 === 0);
+        var maxH = isMaj ? 0.34 : 0.24;
+        var t = u1; // 0 base -> 1 peak
+        var halfSpan = (Math.PI / SPIRES) * 0.86 * Math.pow(1 - t, 0.72);
+        var side = (u2 < 0.5) ? -1 : 1;
+        // Ribbed arch outline + filled filigree core
+        var archEdge = (u3 > 0.32) ? 1.0 : (u2 * 2 - 1);
+        var angA = sa0 + (u3 > 0.32 ? side * halfSpan : (u2 * 2 - 1) * halfSpan * 0.82);
+        // Flare outward slightly like a real princess tiara!
+        var radA = BASE_R * (1.01 + t * (isMaj ? 0.075 : 0.045));
+        x = Math.cos(angA) * radA;
+        z = Math.sin(angA) * radA;
+        y = BASE_Y - 0.04 - t * maxH;
+        // Highlight inner cutout hole (heart/teardrop window inside spire)
+        if (u3 <= 0.32 && t > 0.16 && t < 0.72 && Math.abs(u2 * 2 - 1) < 0.45) {
+          radA *= 0.97;
+          lum = 0.34 + 0.2 * u1;
+        } else {
+          lum = 0.78 + 0.22 * (u3 > 0.72 ? 1 : u3);
+          gem = (u3 > 0.68) ? 1 : 0;
+        }
+      } else if (i < filigEnd) {
+        // Sweeping diamond-scroll festoon swags connecting spires
+        var swIdx = i % SPIRES;
+        var aStart = (swIdx / SPIRES) * Math.PI * 2;
+        var aEnd = ((swIdx + 1) / SPIRES) * Math.PI * 2;
+        var st = u1;
+        var swA = aStart + (aEnd - aStart) * st;
+        var dip = Math.sin(st * Math.PI);
+        var swR = BASE_R * (1.01 + dip * 0.035);
+        x = Math.cos(swA) * swR;
+        z = Math.sin(swA) * swR;
+        y = BASE_Y - 0.065 - dip * 0.145 + (u2 - 0.5) * 0.018;
+        lum = 0.74 + 0.26 * u3;
+        gem = (u3 > 0.6) ? 1 : 0;
+      } else if (i < gemEnd) {
+        // Faceted Brilliant-Cut Diamonds & Ice-Blue Sapphires mounted around the crown!
+        var spot = i % gemSpots.length;
+        var gs = gemSpots[spot];
+        var gRad = gs.big ? 0.040 : 0.025;
+        // Octahedron / faceted diamond shell distribution
         var phi = u1 * Math.PI * 2;
-        var theta = u2 * Math.PI * 0.5;
-        var dRad = 0.095;
-        x = Math.cos(phi) * Math.sin(theta) * dRad;
-        z = Math.sin(phi) * Math.sin(theta) * dRad;
-        y = -0.34 - Math.cos(theta) * 0.11;
-        lum = 0.72 + 0.26 * Math.cos(phi - 0.8);
+        var cv = (u2 * 2 - 1); // -1..1 vertical cone
+        var ringR = (1 - Math.abs(cv)) * gRad;
+        // Elongate top crown gems into elegant pear/marquise diamonds!
+        var vy = cv * gRad * (gs.big ? 1.38 : 1.18);
+        x = gs.x + Math.cos(phi) * ringR;
+        y = gs.y + vy;
+        z = gs.z + Math.sin(phi) * ringR;
+        // Alternate crisp white diamonds and shimmering ice-blue sapphires
+        gem = (spot % 3 === 1) ? 2 : 1;
+        // Bright facet specular glints
+        lum = (Math.abs(cv) < 0.35 || u3 > 0.65) ? 1.0 : 0.76 + 0.2 * u3;
       } else {
-        // Subtle circular stone ground ring
-        var ga = u1 * Math.PI * 2;
-        var gr = 0.33 + u2 * 0.22;
-        x = Math.cos(ga) * gr;
-        z = Math.sin(ga) * gr;
-        y = 0.455 + (u3 - 0.5) * 0.015;
-        lum = 0.30 + (1 - u2) * 0.24;
+        // Floating jewel-dust halo beneath/around the royal crown
+        var ha = u1 * Math.PI * 2;
+        var hr = BASE_R * (0.65 + u2 * 0.85);
+        x = Math.cos(ha) * hr;
+        z = Math.sin(ha) * hr;
+        y = BASE_Y + 0.075 + (u3 - 0.5) * 0.08;
+        lum = 0.28 + (1 - u2) * 0.34;
+        gem = (u3 > 0.85) ? 1 : 0;
       }
 
-      tx[i] = x; ty[i] = y; tz[i] = z; tl[i] = lum;
+      tx[i] = x; ty[i] = y; tz[i] = z; tl[i] = lum; tg[i] = gem;
     }
-    return { tx: tx, ty: ty, tz: tz, tl: tl };
+    return { tx: tx, ty: ty, tz: tz, tl: tl, tg: tg, gemSpots: gemSpots };
   }
 
   // Allocate TypedArrays for blazing 60fps performance
-  var bx = new Float32Array(N); // base portrait
+  var bx = new Float32Array(N); // base hero portrait
   var by = new Float32Array(N);
   var bz = new Float32Array(N);
   var bl = new Float32Array(N);
@@ -943,6 +1003,13 @@
   var cr = new Uint8Array(N);
   var cg = new Uint8Array(N);
   var cb = new Uint8Array(N);
+
+  // Side profile portrait arrays (IMG_9692 white beanie 80° profile!)
+  var sxp = new Float32Array(N);
+  var syp = new Float32Array(N);
+  var szp = new Float32Array(N);
+  var slp = new Float32Array(N);
+  var sbayer = new Float32Array(N);
 
   var px = new Float32Array(N); // current animated 3D position (relative to portrait space)
   var py = new Float32Array(N);
@@ -955,8 +1022,8 @@
   var seed = new Float32Array(N);
   var collapseOrder = new Float32Array(N);
 
-  // Shards for FORGET crumbling effect
-  var SHARDS = 96;
+  // Sparkling diamond crystal shards for FORGET crumbling effect
+  var SHARDS = 104;
   var shards = [];
   for (var si = 0; si < SHARDS; si++) {
     var sr = Math.sin(si * 91.7 + 0.5) * 43758.5453;
@@ -964,18 +1031,19 @@
     var r2 = (Math.sin(si * 17.3 + 2.1) * 43758.5453); r2 -= Math.floor(r2);
     var r3 = (Math.sin(si * 43.1 + 7.7) * 43758.5453); r3 -= Math.floor(r3);
     var ang = r1 * Math.PI * 2;
-    var tierY = -0.34 + r2 * 0.78;
-    var rad = 0.14 + ((tierY + 0.34) / 0.78) * 0.21;
+    var tierY = -0.22 + r2 * 0.42;
+    var rad = 0.28 + r3 * 0.11;
     shards.push({
       x: Math.cos(ang) * rad,
       y: tierY,
       z: Math.sin(ang) * rad,
-      vx: Math.cos(ang) * (0.25 + r3 * 0.38),
-      vy: 0.20 + r2 * 0.36,
-      vz: Math.sin(ang) * (0.25 + r3 * 0.38),
+      vx: Math.cos(ang) * (0.28 + r3 * 0.45),
+      vy: 0.22 + r2 * 0.34,
+      vz: Math.sin(ang) * (0.28 + r3 * 0.45),
       rot: r1 * 6.28,
-      size: 5 + r3 * 13,
-      order: (tierY + 0.34) / 0.78 * 0.8 + r1 * 0.2
+      size: 5 + r3 * 12,
+      blue: (si % 3 === 1),
+      order: (tierY + 0.22) / 0.42 * 0.78 + r1 * 0.22
     });
   }
 
@@ -984,15 +1052,18 @@
     bx[i] = p[0]; by[i] = p[1]; bz[i] = p[2]; bl[i] = p[3];
     bbayer[i] = p[4];
     cr[i] = p[5]; cg[i] = p[6]; cb[i] = p[7];
+    var sp = rawSide[i] || p;
+    sxp[i] = sp[0]; syp[i] = sp[1]; szp[i] = sp[2]; slp[i] = sp[3];
+    sbayer[i] = sp[4];
     px[i] = p[0]; py[i] = p[1]; pz[i] = p[2];
     var s = Math.sin(i * 127.1 + 311.7) * 43758.5453;
     seed[i] = s - Math.floor(s);
   }
-  var tower = buildTowerTargets(N);
+  var crown = buildCrownTargets(N);
   for (var i = 0; i < N; i++) {
-    // Collapse from top of tower downward with organic noise
-    var normTop = Math.max(0, Math.min(1, (tower.ty[i] + 0.45) / 0.92));
-    collapseOrder[i] = normTop * 0.78 + seed[i] * 0.22;
+    // Collapse from top spires downward into diamond dust
+    var normTop = Math.max(0, Math.min(1, (crown.ty[i] + 0.26) / 0.48));
+    collapseOrder[i] = normTop * 0.76 + seed[i] * 0.24;
   }
 
   // Ambient floating dust motes (very subtle)
@@ -1010,11 +1081,13 @@
 
   // State
   var W = 1280, H = 720, DPR = 1;
-  var scene = 0; // 0 hero, 1 rotate, 2 build, 3 forget
+  var scene = 0; // 0 hero, 1 side profile morph, 2 jeweled crown, 3 forget/shatter
   var autoPlay = false;
   var sceneTime = 0;
   var totalTime = 0;
-  var morphBuild = 0;      // 0 = portrait, 1 = tower
+  var morphSide = 0;       // 0 = hero front, 1 = side profile (IMG_9692)
+  var targetSide = 0;
+  var morphBuild = 0;      // 0 = portrait, 1 = diamond crown
   var targetBuild = 0;
   var forgetProg = 0;      // 0 = intact, 1 = fully crumbled
   var yaw = 0, targetYaw = 0;
@@ -1064,13 +1137,13 @@
     }
 
     if (scene === 0) {
+      targetSide = 0;
       targetBuild = 0;
       targetYaw = 0;
       targetPitch = 0;
       bgWord.classList.remove("re");
       void bgWord.offsetWidth;
       document.body.classList.add("entering");
-      // Slight gentle breath burst when returning to hero
       if (fromUser) {
         for (var k = 0; k < N; k++) {
           vx[k] += (seed[k] - 0.5) * 40;
@@ -1078,17 +1151,20 @@
         }
       }
     } else if (scene === 1) {
+      targetSide = 1;     // Morph through swirling dust into crisp 80° side profile!
       targetBuild = 0;
-      targetYaw = 0.36;   // Smooth 20.5° turn without tearing on 2.5D portrait!
-      targetPitch = -0.04;
+      targetYaw = 0.08;
+      targetPitch = -0.02;
     } else if (scene === 2) {
-      targetBuild = 1;
-      targetYaw = 0.35;
-      targetPitch = 0.16;
+      targetSide = 1;
+      targetBuild = 1;    // Assemble into 3D jeweled diamond crown!
+      targetYaw = 0.30;
+      targetPitch = 0.22;
     } else if (scene === 3) {
+      targetSide = 1;
       targetBuild = 1;
-      targetYaw = 0.52;
-      targetPitch = 0.18;
+      targetYaw = 0.45;
+      targetPitch = 0.24;
       forgetProg = 0;
     }
   }
@@ -1306,12 +1382,9 @@
       if (totalTime < 1.2) cnt = Math.round(5000 * Math.min(1, totalTime / 1.1));
       faceCountEl.textContent = cnt.toLocaleString();
     } else if (scene === 1) {
-      // Head turns gracefully from front toward smooth 3/4 angle!
-      var turnWave = Math.min(1, sceneTime / 2.0);
-      var easeTurn = 1 - Math.pow(1 - turnWave, 3);
-      var autoOsc = sceneTime > 2.0 ? Math.sin((sceneTime - 2.0) * 0.65) * 0.14 : 0;
-      targetYaw = easeTurn * 0.34 + autoOsc + userDragYaw * 0.6;
-      targetPitch = -0.04 + userDragPitch * 0.5;
+      // Gently breathe & tilt on side profile after dust morph
+      targetYaw = Math.sin(sceneTime * 0.65) * 0.14 + userDragYaw * 0.5;
+      targetPitch = -0.02 + userDragPitch * 0.4;
       forgetProg += (0 - forgetProg) * 0.1;
 
       var tProg = Math.min(1, sceneTime / 3.4);
@@ -1320,16 +1393,16 @@
       else if (tProg < 0.72) { tlLabel.textContent = "1 min"; tlPct.textContent = ""; }
       else { tlLabel.textContent = "0 min"; tlPct.textContent = "100%"; }
     } else if (scene === 2) {
-      targetYaw = 0.25 + totalTime * 0.26 + userDragYaw;
-      targetPitch = 0.17 + userDragPitch * 0.6;
+      targetYaw = 0.20 + totalTime * 0.34 + userDragYaw;
+      targetPitch = 0.24 + userDragPitch * 0.5;
       forgetProg += (0 - forgetProg) * 0.12;
       var bProg = Math.min(1, sceneTime / 2.4);
       tlLabel.textContent = "0 min";
       tlPct.textContent = Math.round(bProg * 100) + "%";
       tlFill.style.width = (bProg * 100).toFixed(1) + "%";
     } else if (scene === 3) {
-      targetYaw = 0.30 + totalTime * 0.20 + userDragYaw;
-      targetPitch = 0.18 + userDragPitch * 0.5;
+      targetYaw = 0.28 + totalTime * 0.26 + userDragYaw;
+      targetPitch = 0.25 + userDragPitch * 0.45;
       forgetProg = Math.min(1, sceneTime / 5.4);
       tlFill.style.width = ((1 - forgetProg * 0.79) * 100).toFixed(1) + "%";
       if (forgetProg < 0.22) { tlLabel.textContent = "3 min"; tlPct.textContent = "94%"; }
@@ -1346,7 +1419,8 @@
     // Smooth camera & morph transitions
     yaw += (targetYaw - yaw) * Math.min(1, dt * 4.5);
     pitch += (targetPitch - pitch) * Math.min(1, dt * 4.5);
-    morphBuild += (targetBuild - morphBuild) * Math.min(1, dt * 3.1);
+    morphSide += (targetSide - morphSide) * Math.min(1, dt * 3.0);
+    morphBuild += (targetBuild - morphBuild) * Math.min(1, dt * 3.0);
 
     var cosY = Math.cos(yaw), sinY = Math.sin(yaw);
     var cosP = Math.cos(pitch), sinP = Math.sin(pitch);
@@ -1387,36 +1461,44 @@
     baseDot = Math.max(0.95, Math.min(5.2, baseDot));
 
     var isNatural = (palette === "natural");
+    var mSide = morphSide;
     var mEase = morphBuild;
-    var swirlAmt = Math.sin(mEase * Math.PI) * 0.34;
+    var swirlAmt = (Math.sin(mEase * Math.PI) * 0.34) + (Math.sin(mSide * Math.PI) * 0.28 * (1 - mEase));
     var fP = forgetProg;
 
     for (var i = 0; i < N; i++) {
-      // Morph between portrait (bx,by,bz) and tower (tower.tx,ty,tz)
-      var tx = bx[i] + (tower.tx[i] - bx[i]) * mEase;
-      var ty = by[i] + (tower.ty[i] - by[i]) * mEase;
-      var tz = bz[i] + (tower.tz[i] - bz[i]) * mEase;
+      // Stage 1: Morph hero front portrait -> side profile (IMG_9692)
+      var px0 = bx[i] + (sxp[i] - bx[i]) * mSide;
+      var py0 = by[i] + (syp[i] - by[i]) * mSide;
+      var pz0 = bz[i] + (szp[i] - bz[i]) * mSide;
+      var pl0 = bl[i] + (slp[i] - bl[i]) * mSide;
+      var pb0 = bbayer[i] + (sbayer[i] - bbayer[i]) * mSide;
 
-      // Graceful swirl during portrait <-> tower transition
+      // Stage 2: Morph portrait -> 3D Jeweled Diamond Crown!
+      var tx = px0 + (crown.tx[i] - px0) * mEase;
+      var ty = py0 + (crown.ty[i] - py0) * mEase;
+      var tz = pz0 + (crown.tz[i] - pz0) * mEase;
+
+      // Graceful dust swirl during BOTH portrait->profile AND portrait->crown transitions!
       if (swirlAmt > 0.004) {
-        var sa = (seed[i] - 0.5) * 3.8 * swirlAmt + ty * 2.2 * swirlAmt;
+        var sa = (seed[i] - 0.5) * 4.1 * swirlAmt + ty * 2.2 * swirlAmt;
         var cs = Math.cos(sa), ss = Math.sin(sa);
         var rx0 = tx * cs - tz * ss;
         var rz0 = tx * ss + tz * cs;
         tx = rx0; tz = rz0;
-        ty -= swirlAmt * (0.14 + seed[i] * 0.24);
+        ty -= swirlAmt * (0.10 + seed[i] * 0.22);
       }
 
-      // Collapse upward into dust cloud during FORGET scene
+      // Shatter upward from spires into sparkling diamond dust during FORGET scene!
       var cAlpha = 1.0;
       if (fP > 0.001) {
-        var localF = Math.max(0, (fP - collapseOrder[i] * 0.55) / 0.45);
+        var localF = Math.max(0, (fP - collapseOrder[i] * 0.52) / 0.48);
         if (localF > 0) {
           var lf2 = localF * localF;
-          var wind = (seed[i] - 0.35) * 0.72 * lf2;
-          tx += wind + Math.sin(totalTime * 2 + i * 0.13) * 0.05 * localF;
-          ty -= lf2 * (0.55 + seed[i] * 0.65);
-          tz += (seed[i] - 0.5) * 0.5 * lf2;
+          var wind = (seed[i] - 0.35) * 0.78 * lf2;
+          tx += wind + Math.sin(totalTime * 2.2 + i * 0.13) * 0.05 * localF;
+          ty -= lf2 * (0.58 + seed[i] * 0.68);
+          tz += (seed[i] - 0.5) * 0.54 * lf2;
           cAlpha = Math.max(0, 1 - localF * 0.92);
           if (cAlpha < 0.06) continue;
         }
@@ -1463,34 +1545,41 @@
       if (fx < -12 || fx > W + 12 || fy < -12 || fy > H + 12) continue;
 
       // Halftone brightness & Bayer ordered dithering option
-      var lum = bl[i] * (1 - mEase) + tower.tl[i] * mEase;
+      var lum = pl0 * (1 - mEase) + crown.tl[i] * mEase;
+      var gemType = (mEase > 0.55) ? crown.tg[i] : 0;
       var scatterDist = Math.abs(ox[i]) + Math.abs(oy[i]);
       var dotR;
       var bucket;
       if (dotStyle === "bayer" && mEase < 0.5) {
-        // Classic editorial ordered square dither (uniform crisp squares, tone via Bayer density!)
-        var on = lum > (bbayer[i] * 0.88 + 0.08);
+        var on = lum > (pb0 * 0.88 + 0.08);
         if (!on && scatterDist < 10) continue;
         dotR = baseDot * (on ? 1.12 : 0.44) * persp * cAlpha;
         bucket = on ? (lum < 0.48 ? 1 : (lum < 0.68 ? 2 : (lum < 0.82 ? 3 : 4))) : 0;
       } else {
-        // Non-linear tone buckets tuned so high-key skin/dress lace shows delicate sculpting!
-        if (lum < 0.28) bucket = 0;
-        else if (lum < 0.56) bucket = 1;
-        else if (lum < 0.70) bucket = 2;
-        else if (lum < 0.82) bucket = 3;
-        else bucket = 4;
-        // Subtle Bayer jitter keeps skin & blue dress looking like fine print halftone!
-        var sizeTone = 0.34 + lum * 0.68 - (bbayer[i] - 0.5) * (mEase < 0.5 ? 0.16 : 0.0);
-        dotR = baseDot * Math.max(0.28, sizeTone) * persp * cAlpha;
+        if (gemType === 1) {
+          // Diamond glint shimmer!
+          bucket = (Math.sin(totalTime * 4.5 + i * 0.37) > 0.25) ? 4 : 3;
+          dotR = baseDot * (0.95 + 0.45 * Math.max(0, Math.sin(totalTime * 3.8 + i))) * persp * cAlpha;
+        } else if (gemType === 2) {
+          // Ice-blue sapphire gem
+          bucket = 2;
+          dotR = baseDot * 1.12 * persp * cAlpha;
+        } else {
+          if (lum < 0.28) bucket = 0;
+          else if (lum < 0.56) bucket = 1;
+          else if (lum < 0.70) bucket = 2;
+          else if (lum < 0.82) bucket = 3;
+          else bucket = 4;
+          var sizeTone = 0.34 + lum * 0.68 - (pb0 - 0.5) * (mEase < 0.5 ? 0.16 : 0.0);
+          dotR = baseDot * Math.max(0.28, sizeTone) * persp * cAlpha;
+        }
       }
       if (scatterDist > 10) {
-        // Crisp dust shimmer when scattered by drag
         dotR *= (1 + Math.min(0.42, scatterDist * 0.007));
       }
       if (dotR < 0.45) continue;
 
-      if (isNatural && mEase < 0.5) {
+      if (isNatural && mEase < 0.5 && mSide < 0.5) {
         var rr = Math.round(cr[i] * 0.90 + 16);
         var gg = Math.round(cg[i] * 0.93 + 16);
         var bb = Math.round(cb[i] * 0.99 + 10);
@@ -1506,7 +1595,7 @@
     }
 
     // Batch-draw tone buckets — crisp square dots by default (super fast 60fps!)
-    if (!isNatural || mEase >= 0.5) {
+    if (!isNatural || mEase >= 0.5 || mSide >= 0.5) {
       var pals = getTonePalette();
       for (var bk = 0; bk < BUCKETS; bk++) {
         var len = bC[bk];
@@ -1530,15 +1619,48 @@
       }
     }
 
-    // Geometric stone shards during FORGET scene (like reference video!)
-    if (scene === 3 && forgetProg > 0.08) {
+    // Live 4-point star sparkles (`✦`) gleaming on crown diamonds!
+    if (mEase > 0.45 && forgetProg < 0.75) {
+      var spAlphaBase = Math.min(1, (mEase - 0.45) * 2.2) * (1 - forgetProg * 1.15);
+      for (var gi = 0; gi < crown.gemSpots.length; gi++) {
+        var gs = crown.gemSpots[gi];
+        var pulse = Math.pow(Math.max(0, Math.sin(totalTime * 2.8 + gs.phase * 2.1)), 4);
+        if (pulse < 0.12) continue;
+        var grx = gs.x * cosY - gs.z * sinY;
+        var grz = gs.x * sinY + gs.z * cosY;
+        var gry = gs.y * cosP - grz * sinP;
+        grz = gs.y * sinP + grz * cosP;
+        var gp = fov / (fov + grz + 0.35);
+        var gx2 = cx + grx * scale * gp;
+        var gy2 = cy + gry * scale * gp;
+        var gsz = (gs.big ? 16 : 10) * pulse * gp * (isMobile ? 0.72 : 1.0);
+        ctx.save();
+        ctx.translate(gx2, gy2);
+        ctx.fillStyle = "rgba(245, 251, 255, " + (spAlphaBase * pulse * 0.95).toFixed(2) + ")";
+        ctx.beginPath();
+        ctx.moveTo(0, -gsz);
+        ctx.lineTo(gsz * 0.19, -gsz * 0.19);
+        ctx.lineTo(gsz, 0);
+        ctx.lineTo(gsz * 0.19, gsz * 0.19);
+        ctx.lineTo(0, gsz);
+        ctx.lineTo(-gsz * 0.19, gsz * 0.19);
+        ctx.lineTo(-gsz, 0);
+        ctx.lineTo(-gsz * 0.19, -gsz * 0.19);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Faceted diamond crystal shards during FORGET scene!
+    if (scene === 3 && forgetProg > 0.06) {
       for (var sIdx = 0; sIdx < SHARDS; sIdx++) {
         var sh = shards[sIdx];
         var sf = Math.max(0, (forgetProg - sh.order * 0.45) / 0.55);
         if (sf <= 0 || sf > 0.98) continue;
-        var stx = sh.x + sh.vx * sf * sf * 0.85;
-        var sty = sh.y + sh.vy * sf * sf * 0.65 - Math.sin(sf * Math.PI) * 0.14;
-        var stz = sh.z + sh.vz * sf * sf * 0.85;
+        var stx = sh.x + sh.vx * sf * sf * 0.92;
+        var sty = sh.y + sh.vy * sf * sf * 0.65 - Math.sin(sf * Math.PI) * 0.16;
+        var stz = sh.z + sh.vz * sf * sf * 0.92;
 
         var srx = stx * cosY - stz * sinY;
         var srz = stx * sinY + stz * cosY;
@@ -1547,13 +1669,22 @@
         var sp = fov / (fov + srz + 0.35);
         var px2 = cx + srx * scale * sp;
         var py2 = cy + sry * scale * sp;
-        var sz = sh.size * sp * (1 - sf * 0.55);
+        var sz = sh.size * sp * (1 - sf * 0.52);
 
         ctx.save();
         ctx.translate(px2, py2);
-        ctx.rotate(sh.rot + sf * 3.8);
-        ctx.fillStyle = "rgba(216, 236, 255, " + ((1 - sf) * 0.82).toFixed(2) + ")";
-        ctx.fillRect(-sz * 0.5, -sz * 0.36, sz, sz * 0.72);
+        ctx.rotate(sh.rot + sf * 4.2);
+        ctx.fillStyle = sh.blue
+          ? "rgba(154, 212, 255, " + ((1 - sf) * 0.88).toFixed(2) + ")"
+          : "rgba(240, 248, 255, " + ((1 - sf) * 0.92).toFixed(2) + ")";
+        // Diamond/rhombus faceted crystal shard!
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 0.72);
+        ctx.lineTo(sz * 0.52, 0);
+        ctx.lineTo(0, sz * 0.72);
+        ctx.lineTo(-sz * 0.52, 0);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
     }
